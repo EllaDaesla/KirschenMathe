@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Mathe Kirschen-Spiel</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; background-color: #e8f5e9; margin: 0; padding: 10px; }
+        .menu { margin-bottom: 20px; background: #ffffff; padding: 15px; border-radius: 10px; border: 1px solid #c8e6c9; }
+        .aufgabe-box { font-size: 40px; font-weight: bold; margin: 10px; color: #333; height: 50px; }
+        .hilfe-box { font-size: 22px; color: #2e7d32; font-style: italic; margin-bottom: 15px; height: 30px; font-weight: bold; }
+        .score-box { font-size: 22px; font-weight: bold; margin: 5px; color: #555; }
+        
+        .wuerfel-layout { 
+            display: grid; 
+            grid-template-columns: 120px 120px 120px; 
+            grid-template-rows: 100px 100px 100px;
+            gap: 20px; justify-content: center; margin: 20px auto; 
+        }
+        .pos-1 { grid-column: 1; grid-row: 1; }
+        .pos-2 { grid-column: 3; grid-row: 1; }
+        .pos-3 { grid-column: 2; grid-row: 2; }
+        .pos-4 { grid-column: 1; grid-row: 3; }
+        .pos-5 { grid-column: 3; grid-row: 3; }
+        
+        .staengel { 
+            display: flex; justify-content: space-around; align-items: flex-end;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M20 80 L50 20 L80 80" fill="none" stroke="green" stroke-width="6"/></svg>') no-repeat center bottom;
+            height: 90px;
+        }
+        .kirsch-slot { width: 35px; height: 35px; font-size: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid #c8e6c9; background: rgba(255,255,255,0.5); border-radius: 5px; }
+        .kern-style { font-size: 14px !important; color: #555; }
+        #feedback-gross { font-size: 80px; height: 120px; margin-top: 10px; }
+        .small-feedback { font-size: 30px !important; }
+        button { font-size: 24px; padding: 10px 20px; cursor: pointer; border-radius: 8px; margin: 5px; background: #fff; border: 1px solid #81c784; }
+        #btn-rabe { font-size: 32px; } /* Rabe wird größer gemacht */
+    </style>
+</head>
+<body>
+
+    <div class="menu">
+        <button onclick="setStufe(1)">Stufe 1</button>
+        <button onclick="setStufe(2)">Stufe 2</button>
+        <button onclick="setStufe(3)">Stufe 3</button>
+        <button onclick="setStufe(4)">Stufe 4</button>
+        <button onclick="setStufe(5)">Stufe 5</button>
+    </div>
+
+    <div id="aufgabe-text" class="aufgabe-box"></div>
+    <div id="hilfe-text" class="hilfe-box"></div>
+    <div id="score-anzeige" class="score-box">Stand: 0/10</div>
+    <div id="feedback-gross"></div>
+
+    <div id="controls">
+        <button id="btn-red" onclick="addCherry('🔴')">🔴</button>
+        <button id="btn-yellow" onclick="addCherry('🟡')">🟡</button>
+        <button id="btn-rabe" onclick="ravenAction()" style="display:none;">🐦‍⬛</button>
+        <button id="btn-clear" onclick="clearSlots()" style="background: #fff9c4;">🗑️</button>
+        <button id="btn-fertig" onclick="checkFertig()" style="background: #c8e6c9; display: none;">✅</button>
+    </div>
+
+    <div id="zahlen-leiste" style="margin-top: 20px; display: none;"></div>
+
+    <div class="wuerfel-layout">
+        <div class="pos-1 staengel"><div class="kirsch-slot" id="s0"></div><div class="kirsch-slot" id="s1"></div></div>
+        <div class="pos-2 staengel"><div class="kirsch-slot" id="s2"></div><div class="kirsch-slot" id="s3"></div></div>
+        <div class="pos-3 staengel"><div class="kirsch-slot" id="s4"></div><div class="kirsch-slot" id="s5"></div></div>
+        <div class="pos-4 staengel"><div class="kirsch-slot" id="s6"></div><div class="kirsch-slot" id="s7"></div></div>
+        <div class="pos-5 staengel"><div class="kirsch-slot" id="s8"></div><div class="kirsch-slot" id="s9"></div></div>
+    </div>
+
+    <script>
+        let stufe = 1, slots = Array(10).fill(""), zielZahl = 0, aufgabeText = "";
+        let richtigCount = 0, gesamtCount = 0;
+
+        function setStufe(s) { stufe = s; richtigCount = 0; gesamtCount = 0; updateScore(); resetTask(); }
+
+        function updateScore() { document.getElementById('score-anzeige').innerText = "Stand: " + richtigCount + "/10"; }
+
+        function resetTask() {
+            clearSlots();
+            document.getElementById('feedback-gross').innerText = "";
+            let h = document.getElementById('hilfe-text');
+            if (stufe === 1) h.innerText = "Lege die Kirschen!";
+            else if (stufe === 2) h.innerText = "Zähle die Kirschen!";
+            else if (stufe === 3) h.innerText = "Rechne!";
+            else if (stufe === 4) h.innerText = "Rechne! Der Rabe frisst!";
+            else if (stufe === 5) h.innerText = "Rechne!";
+
+            let isStufe2 = (stufe === 2);
+            document.getElementById('btn-red').style.display = isStufe2 ? "none" : "inline-block";
+            document.getElementById('btn-yellow').style.display = (stufe === 4 || isStufe2) ? "none" : "inline-block";
+            document.getElementById('btn-rabe').style.display = (stufe >= 3) ? "inline-block" : "none";
+            document.getElementById('btn-clear').style.display = isStufe2 ? "none" : "inline-block";
+            document.getElementById('btn-fertig').style.display = (stufe === 1 || stufe >= 3) ? "inline-block" : "none";
+            document.getElementById('zahlen-leiste').style.display = (stufe >= 2) ? "block" : "none";
+
+            if (stufe === 1) { zielZahl = Math.floor(Math.random() * 10) + 1; document.getElementById('aufgabe-text').innerText = zielZahl; }
+            else if (stufe === 2) { zielZahl = Math.floor(Math.random() * 10) + 1; document.getElementById('aufgabe-text').innerText = "?"; for(let i=0; i<zielZahl; i++) addCherry('🔴'); }
+            else if (stufe >= 3) { 
+                let a = Math.floor(Math.random() * 5) + 1, b = Math.floor(Math.random() * 4) + 1;
+                if (stufe === 4 || (stufe === 5 && Math.random() > 0.5)) { zielZahl = a; aufgabeText = (a + b) + " - " + b + " = "; } 
+                else { zielZahl = a + b; aufgabeText = a + " + " + b + " = "; }
+                document.getElementById('aufgabe-text').innerText = aufgabeText + "?";
+            }
+        }
+        function finishStufe() {
+            let el = document.getElementById('feedback-gross');
+            if(richtigCount >= 9) { el.className = ""; el.innerText = richtigCount + "/10 Super! 🚀"; }
+            else if(richtigCount === 8) { el.className = ""; el.innerText = richtigCount + "/10 Sehr gut! 😊"; }
+            else { el.className = "small-feedback"; el.innerText = richtigCount + "/10 Das kannst du besser 😐"; }
+            setTimeout(() => { richtigCount = 0; gesamtCount = 0; updateScore(); resetTask(); el.className = ""; }, 3000);
+        }
+        function addCherry(type) { let i = slots.findIndex(x => x === "" || x === "🌰"); if (i !== -1) { slots[i] = type; updateSlot(i, type); } }
+        function ravenAction() { for (let i = 9; i >= 0; i--) { if (slots[i] === "🔴" || slots[i] === "🟡") { slots[i] = "🌰"; updateSlot(i, "🌰"); return; } } }
+        function updateSlot(i, content) { let el = document.getElementById('s'+i); el.innerText = content; el.className = (content === '🌰') ? 'kirsch-slot kern-style' : 'kirsch-slot'; }
+        function clearSlots() { slots.fill(""); for(let i=0; i<10; i++) updateSlot(i, ""); }
+        function checkFertig(eingabe) {
+            let anzahl = slots.filter(x => x === "🔴" || x === "🟡").length;
+            let istRichtig = (eingabe !== undefined) ? (eingabe === zielZahl) : (anzahl === zielZahl);
+            if(istRichtig) richtigCount++;
+            gesamtCount++;
+            updateScore();
+            document.getElementById('feedback-gross').innerText = istRichtig ? "😊" : "😞";
+            if(gesamtCount >= 10) setTimeout(finishStufe, 1000);
+            else setTimeout(resetTask, 1000);
+        }
+        const zl = document.getElementById('zahlen-leiste');
+        for(let i=1; i<=10; i++) { 
+            let b = document.createElement('button'); b.innerText = i; 
+            b.onclick = () => { if(stufe >= 3) document.getElementById('aufgabe-text').innerText = aufgabeText + i; checkFertig(i); }; 
+            zl.appendChild(b); 
+        }
+        setStufe(1);
+    </script>
+</body>
+</html>
